@@ -1,0 +1,4 @@
+# For build_table.py and its tests. The scraping steps have their own
+# list in ocr/requirements.txt.
+pandas>=2.0
+pytest>=7.0

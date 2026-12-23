@@ -1,0 +1,12 @@
+# Web scraping (Selenium 4.6 and later manages the Chrome driver itself)
+selenium>=4.15.0
+beautifulsoup4>=4.12.0
+
+# PDF text
+PyMuPDF>=1.23.0
+pytesseract>=0.3.10
+Pillow>=10.0.0
+tqdm>=4.66.0
+
+# Summaries
+openai>=1.3.0
