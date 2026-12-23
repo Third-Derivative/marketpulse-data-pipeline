@@ -58,7 +58,7 @@ def scrape_morning_brew_urls(headless=False, max_clicks=100):
         seen_urls = set()
         click_count = 0
 
-        while click_count < max_clicks:
+        while True:
             # Parse current page
             soup = BeautifulSoup(driver.page_source, 'html.parser')
 
@@ -132,6 +132,10 @@ def scrape_morning_brew_urls(headless=False, max_clicks=100):
                     seen_urls.add(full_url)
 
             print(f"Articles found: {len(articles)}")
+
+            # The page that the last click loaded has been read by now
+            if click_count >= max_clicks:
+                break
 
             # Try to click "Load More"
             try:

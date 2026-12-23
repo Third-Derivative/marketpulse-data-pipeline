@@ -24,6 +24,11 @@ NEW_YORK = "America/New_York"
 MARKET_OPEN = 9 * 60 + 30  # minutes after midnight in New York
 MARKET_CLOSE = 16 * 60
 
+# One issue was saved as two summaries. The second half carries the date of
+# Labor Day, but it is the end of the August 7 issue: a public copy of that
+# issue holds both parts.
+SECOND_HALVES = {pd.Timestamp("2025-09-01"): pd.Timestamp("2025-08-07")}
+
 DATE_IN_TEXT = re.compile(
     r"^On ([A-Z][a-z]{2})[a-z]* (\d{1,2})(?:st|nd|rd|th)?, (\d{4})")
 
@@ -124,11 +129,14 @@ def corrected_table(folder=DATA_DIR):
         top["minute"] >= MARKET_CLOSE).astype(int)
 
     news = read_newsletters(folder).reset_index(names="newsletter_row")
-    news = news.dropna(subset=["Date"]).set_index("Date")
+    news["words"] = news["summary"].str.split().str.len()
+    second = news["Date"].isin(list(SECOND_HALVES))
+    extra = news[second].set_index("Date")["words"].rename(SECOND_HALVES)
+    news = news[~second].dropna(subset=["Date"]).set_index("Date")
     if not news.index.is_unique:
         raise ValueError("Two newsletter summaries carry the same date")
     joined["newsletter_row"] = news["newsletter_row"]
-    joined["newsletter_words"] = news["summary"].str.split().str.len()
+    joined["newsletter_words"] = news["words"].add(extra, fill_value=0)
 
     complete = joined.dropna().sort_index()
     whole = [name for name in complete if name.startswith(

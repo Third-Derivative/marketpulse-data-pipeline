@@ -155,11 +155,19 @@ class NewsletterProcessor:
 
         return None
 
-    def process_batch(self, documents: List[Dict]) -> List[Dict]:
+    def process_batch(self, documents: List[Dict],
+                      earlier: Optional[List[Dict]] = None) -> List[Dict]:
         """
         Process multiple documents with progress tracking
+
+        Args:
+            documents: The newsletters
+            earlier: Results of an earlier try. They are kept, and their
+                newsletters are not sent again.
         """
-        results = []
+        results = list(earlier or [])
+        done = {result['id'] for result in results}
+        documents = [doc for doc in documents if doc.get('id') not in done]
         total = len(documents)
 
         # Use the output directory that was set by the pipeline
@@ -238,7 +246,7 @@ class NewsletterProcessor:
                 clean_summary = result['summary'].replace('|', '\\|')
                 f.write(f"{result['id']}|{clean_summary}\n")
 
-        logger.info(f"Completed processing. {len(results)}/{total} successful")
+        logger.info(f"Completed processing. {len(results) - len(done)}/{total} successful")
         logger.info(f"Individual files saved in: {individual_dir}")
         logger.info(f"Combined file (reverse chronological): {combined_file}")
         logger.info(f"CSV-ready file: {csv_file}")

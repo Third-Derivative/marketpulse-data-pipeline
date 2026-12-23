@@ -83,4 +83,36 @@ def test_a_run_that_stops_early_is_not_called_complete(tmp_path,
     with pytest.raises(SystemExit) as stop:
         pipeline.main()
     assert stop.value.code == 1
-    assert "stopped early" in capsys.readouterr().out
+    assert "Something is missing" in capsys.readouterr().out
+
+
+def test_a_resumed_run_sends_only_what_failed(tmp_path, monkeypatch):
+    """One summary fails, so the run isn't complete and can be repeated."""
+    sent = []
+    failing = {"b"}
+
+    class Processor(text_parse.NewsletterProcessor):
+        def __init__(self):
+            pass
+
+        def process_document(self, text, doc_id, filename):
+            sent.append(doc_id)
+            return None if doc_id in failing else f"On Aug 9, 2025, {text}"
+
+    monkeypatch.setattr(pipeline, "require_api_key", lambda: "none")
+    monkeypatch.setattr(pipeline, "NewsletterProcessor", Processor)
+    monkeypatch.setattr(text_parse.time, "sleep", lambda seconds: None)
+    first = pipeline.MorningBrewPipeline(str(tmp_path))
+    for name in "abc":
+        (first.text_dir / f"{name}.txt").write_text(name, encoding="utf-8")
+    first.state["texts"] = ["a", "b", "c"]
+    assert not first.run_pipeline(["parse"])["complete"]
+
+    failing.clear()
+    second = pipeline.MorningBrewPipeline(str(tmp_path),
+                                          resume=first.run_dir.name)
+    answer = second.run_pipeline(["parse"])
+    assert answer["complete"] and answer["results"] == {"processed": 3}
+    assert sorted(sent[:3]) == ["a", "b", "c"] and sent[3:] == ["b"]
+    combined = second.processed_dir / "training_data_combined.txt"
+    assert combined.read_text(encoding="utf-8").count("On Aug 9") == 3

@@ -22,6 +22,20 @@
 - `build_table.py` takes half a second, so it was left alone. The newsletter
   pipeline waits for websites and was not timed.
 
+## 2026-12-23: every number checked a second way
+
+- All 21 rows and 546 cells of the corrected table were rebuilt with separate
+  code and agree. So do the first version's 20 rows, from its own notebook.
+- Prices were compared with news reports for Apple, Nvidia and Alphabet on five
+  days. Four agree. For Nvidia on August 28 one report is 5 cents lower than the
+  file. Full price tables were not reachable.
+- The summary dated September 1 turned out to be the second half of the August 7
+  issue. `newsletter_words` for August 7 is now 274, before 150. Nothing else in
+  the table changed.
+- A newsletter run that loses some issues no longer says it is complete, and
+  `--resume` sends only what is missing. The scraper reads the page that the last
+  click loaded. Both were tried with stand-ins, not on the live site.
+
 ## What went wrong, and next time
 
 In the class version:
@@ -31,6 +45,11 @@ In the class version:
 - The two newest days of Reddit posts were dropped without a word.
 - The newsletter steps said "success" when they had done nothing.
 - Usernames were saved, though nothing used them.
+
+In this version:
+
+- "All 32 newsletter dates agree with the text" was true and proved nothing: the
+  dates in the text had been handed to the model.
 
 Next time:
 

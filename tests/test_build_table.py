@@ -49,6 +49,12 @@ def test_newsletter_dates_in_the_text_match_the_notebook():
     assert (news["Date"] == news["notebook_date"]).all()
 
 
+def test_the_split_issue_is_counted_as_one(corrected):
+    """Its second half is dated Labor Day in the file."""
+    assert corrected.loc["2025-08-07", "newsletter_words"] == 150 + 124
+    assert corrected.loc["2025-08-07", "newsletter_row"] == 31
+
+
 @pytest.mark.parametrize("text, expected", [
     ("On Sep 7, 2025, Morning Brew", "2025-09-07"),
     ("On September 3rd, 2025, Morning Brew", "2025-09-03"),

@@ -125,6 +125,16 @@ class MorningBrewPipeline:
             logger.error("No URLs scraped!")
             return []
 
+    def _finish_step(self, step: str, status: str, done: int, expected: int):
+        """Save a step's result, and call it completed only if nothing is
+        missing, so that a resumed run tries again."""
+        if done and done >= expected:
+            self.state["steps_completed"].append(step)
+            self.state["status"] = status
+        else:
+            logger.warning(f"{step}: {done} of {expected} worked")
+        self._save_state()
+
     def step_generate_pdfs(self, limit: int = 30, start_from: int = 0) -> List[Path]:
         """
         Step 2: Generate PDFs from URLs
@@ -163,9 +173,9 @@ class MorningBrewPipeline:
 
             # Update state
             self.state["pdfs"] = [pdf.name for pdf in pdf_paths]
-            self.state["steps_completed"].append("generate_pdfs")
-            self.state["status"] = "pdfs_generated"
-            self._save_state()
+            expected = len(self.state["urls"][start_from:start_from + limit])
+            self._finish_step("generate_pdfs", "pdfs_generated",
+                              len(pdf_paths), expected)
 
             return pdf_paths
 
@@ -201,9 +211,8 @@ class MorningBrewPipeline:
 
         # Update state
         self.state["texts"] = list(results.keys())
-        self.state["steps_completed"].append("extract_text")
-        self.state["status"] = "text_extracted"
-        self._save_state()
+        self._finish_step("extract_text", "text_extracted",
+                          len(results), len(self.state["pdfs"]))
 
         return results
 
@@ -238,13 +247,14 @@ class MorningBrewPipeline:
         # Update output directory to our processed directory
         processor.output_dir = self.processed_dir
 
-        results = processor.process_batch(documents)
+        # Keep the summaries that an earlier try already paid for
+        earlier = self.state.get("processed") or []
+        results = processor.process_batch(documents, earlier)
 
         # Update state
         self.state["processed"] = results
-        self.state["steps_completed"].append("process_text")
-        self.state["status"] = "completed"
-        self._save_state()
+        self._finish_step("process_text", "completed",
+                          len(results), len(documents))
 
         return results
 
@@ -327,11 +337,15 @@ class MorningBrewPipeline:
                 logger.error("No text processed, stopping pipeline")
                 return results
 
-        results["complete"] = True
+        names = {"scrape": "scrape_urls", "pdf": "generate_pdfs",
+                 "ocr": "extract_text", "parse": "process_text"}
+        results["complete"] = all(names[step] in self.state["steps_completed"]
+                                  for step in steps_to_run)
 
         # Final summary
         logger.info("=" * 60)
-        logger.info("PIPELINE COMPLETE")
+        logger.info("PIPELINE COMPLETE" if results["complete"]
+                    else "PIPELINE FINISHED WITH GAPS, RUN IT AGAIN WITH --resume")
         logger.info("=" * 60)
         logger.info(f"Run ID: {self.run_id}")
         logger.info(f"Output directory: {self.run_dir}")
@@ -427,7 +441,7 @@ Examples:
         )
 
         if not results["complete"]:
-            print("\nPipeline stopped early. See the messages above.")
+            print("\nSomething is missing. See the messages above.")
             print(f"Files so far are in: {results['run_dir']}")
             sys.exit(1)
         print("\nPipeline completed.")
